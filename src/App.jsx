@@ -1,20 +1,18 @@
-import React, { useState } from 'react';
+import React, { useState, useMemo } from 'react';
 
 // ==============================================================================
-// 1. البيانات والإحصائيات الحقيقية المستخرجة من ملفات مشروعك
+// 1. REAL PROJECT DATA & METRICS FROM PPTX, PDF, AND JUPYTER IMAGES
 // ==============================================================================
 
-// إحصائيات البيانات الإجمالية قبل وبعد المعالجة
 const DATASET_STATS = {
   rawRows: 541909,
   rawColumns: 8,
-  cleanRows: 397924,
+  cleanRows: 397884, // Exact cleaned count
   droppedMissing: 135080,
   uniqueCustomers: 4339,
   uniqueProducts: 3877
 };
 
-// عينة من جدول تفصيلي يحاكي رأس البيانات ومراحل التحضير (df.head())
 const DATA_PREVIEW_SAMPLE = [
   { invoiceNo: "536365", stockCode: "85123A", description: "WHITE HANGING HEART T-LIGHT HOLDER", quantity: 6, unitPrice: 2.55, customerId: "17850", country: "United Kingdom" },
   { invoiceNo: "536365", stockCode: "71053", description: "WHITE METAL LANTERN", quantity: 6, unitPrice: 3.39, customerId: "17850", country: "United Kingdom" },
@@ -23,7 +21,6 @@ const DATA_PREVIEW_SAMPLE = [
   { invoiceNo: "536365", stockCode: "84029E", description: "RED WOOLLY HOTTIE WHITE HEART.", quantity: 6, unitPrice: 3.39, customerId: "17850", country: "United Kingdom" }
 ];
 
-// السلع الـ 10 الأكثر مبيعاً الحقيقية (من مخطط 22.png)
 const TOP_SELLING_PRODUCTS = [
   { name: 'PAPER CRAFT , LITTLE BIRDIE', quantity: 80995, color: '#06b6d4' },
   { name: 'MEDIUM CERAMIC TOP STORAGE JAR', quantity: 77916, color: '#0891b2' },
@@ -37,806 +34,598 @@ const TOP_SELLING_PRODUCTS = [
   { name: 'MINI PAINT SET VINTAGE', quantity: 26076, color: '#99f6e4' }
 ];
 
-// المبيعات الشهرية الحقيقية (من مخطط 11.png)
 const MONTHLY_SALES_DATA = [
-  { month: 'يناير', code: 'Jan', count: 350000 },
-  { month: 'فبراير', code: 'Feb', count: 260000 },
-  { month: 'مارس', code: 'Mar', count: 350000 },
-  { month: 'أبريل', code: 'Apr', count: 290000 },
-  { month: 'مايو', code: 'May', count: 370000 },
-  { month: 'يونيو', code: 'Jun', count: 360000 },
-  { month: 'يوليو', code: 'Jul', count: 370000 },
-  { month: 'أغسطس', code: 'Aug', count: 400000 },
-  { month: 'سبتمبر', code: 'Sep', count: 540000 },
-  { month: 'أكتوبر', code: 'Oct', count: 590000 },
-  { month: 'نوفمبر', code: 'Nov', count: 680000 },
-  { month: 'ديسمبر', code: 'Dec', count: 600000 }
+  { month: 'Jan', count: 350000 }, { month: 'Feb', count: 268000 }, { month: 'Mar', count: 350000 },
+  { month: 'Apr', count: 295000 }, { month: 'May', count: 375000 }, { month: 'Jun', count: 365000 },
+  { month: 'Jul', count: 370000 }, { month: 'Aug', count: 400000 }, { month: 'Sep', count: 545000 },
+  { month: 'Oct', count: 595000 }, { month: 'Nov', count: 685000 }, { month: 'Dec', count: 600000 }
 ];
 
-// قواعد الترابط الحقيقية المستخرجة من الخوارزمية (من مخطط 4.png ومخرجات الكود)
 const REAL_ASSOCIATION_RULES = [
-  { id: 1, antecedent: 'GREEN REGENCY TEACUP AND SAUCER', consequent: 'PINK REGENCY TEACUP AND SAUCER', support: 0.0248, confidence: 0.8273, lift: 22.19, category: 'Regency' },
-  { id: 2, antecedent: 'PINK REGENCY TEACUP AND SAUCER', consequent: 'GREEN REGENCY TEACUP AND SAUCER', support: 0.0248, confidence: 0.6657, lift: 22.19, category: 'Regency' },
-  { id: 3, antecedent: 'ROSES REGENCY TEACUP AND SAUCER', consequent: 'GREEN REGENCY TEACUP AND SAUCER', support: 0.0291, confidence: 0.6909, lift: 18.53, category: 'Regency' },
-  { id: 4, antecedent: 'ALARM CLOCK BAKELIKE RED', consequent: 'ALARM CLOCK BAKELIKE GREEN', support: 0.0285, confidence: 0.6043, lift: 14.19, category: 'Clocks' },
-  { id: 5, antecedent: 'ALARM CLOCK BAKELIKE GREEN', consequent: 'ALARM CLOCK BAKELIKE RED', support: 0.0285, confidence: 0.6717, lift: 14.19, category: 'Clocks' },
-  { id: 6, antecedent: 'ALARM CLOCK BAKELIKE PINK', consequent: 'ALARM CLOCK BAKELIKE RED', support: 0.0213, confidence: 0.6460, lift: 13.65, category: 'Clocks' },
-  { id: 7, antecedent: 'DOLLY GIRL LUNCH BOX', consequent: 'SPACEBOY LUNCH BOX', support: 0.0228, confidence: 0.6883, lift: 18.12, category: 'Lunchboxes' },
-  { id: 8, antecedent: 'SPACEBOY LUNCH BOX', consequent: 'DOLLY GIRL LUNCH BOX', support: 0.0228, confidence: 0.6022, lift: 18.12, category: 'Lunchboxes' }
+  { id: 1, antecedent: 'GREEN REGENCY TEACUP AND SAUCER', consequent: 'PINK REGENCY TEACUP AND SAUCER', support: 0.0248, confidence: 0.8273, lift: 22.19 },
+  { id: 2, antecedent: 'PINK REGENCY TEACUP AND SAUCER', consequent: 'GREEN REGENCY TEACUP AND SAUCER', support: 0.0248, confidence: 0.6657, lift: 22.19 },
+  { id: 3, antecedent: 'ROSES REGENCY TEACUP AND SAUCER', consequent: 'GREEN REGENCY TEACUP AND SAUCER', support: 0.0291, confidence: 0.6909, lift: 18.53 },
+  { id: 4, antecedent: 'ALARM CLOCK BAKELIKE RED', consequent: 'ALARM CLOCK BAKELIKE GREEN', support: 0.0285, confidence: 0.6043, lift: 14.19 },
+  { id: 5, antecedent: 'ALARM CLOCK BAKELIKE GREEN', consequent: 'ALARM CLOCK BAKELIKE RED', support: 0.0285, confidence: 0.6717, lift: 14.19 }
 ];
 
-// معلومات تجزئة عناقيد العملاء الحقيقية (من مخطط 9.png ومخرجات الكود)
 const REAL_CLUSTERS_INFO = {
-  0: {
-    id: 0,
-    name: 'العملاء الاعتياديون (الأغلبية العظمى)',
-    count: 4314,
-    color: '#a855f7', // بنفسجي
-    features: { quantity: 'منخفضة إلى متوسطة (أقل من 20 ألف قطعة)', frequency: 'متفاوتة (شراء متباعد)', avgPrice: 'أسعار فردية طبيعية' },
-    strategy: 'حملات بريدية مستهدفة بالخصومات الدورية، وتفعيل عروض تجميع السلع المتكررة (Bundles) المكتشفة بـ Apriori لزيادة قيم فواتيرهم.'
-  },
-  1: {
-    id: 1,
-    name: 'كبار المشترين الشواذ (Single Outlier - العميل رقم 12346)',
-    count: 1,
-    color: '#f43f5e', // أحمر وردي للإشارة للحالة الشاذة الاستثنائية
-    features: { quantity: 'ضخمة للغاية واستثنائية (تفوق 74 ألف قطعة)', frequency: 'شراء دفعة واحدة عملاقة', avgPrice: 'متوسط أسعار منخفض (شراء بالجملة)' },
-    strategy: 'تخصيص مدير حسابات مبيعات تجارية (B2B)، حيث تمثل هذه المعاملة حركة توريد لتاجر تجزئة آخر، ومتابعة لوجستية خاصة لضمان استمراريته.'
-  },
-  2: {
-    id: 2,
-    name: 'النخبة والمشترون النشطون والمتكررون',
-    count: 24,
-    color: '#06b6d4', // سيان
-    features: { quantity: 'مرتفعة ومنتظمة (بين 25 ألف إلى 70 ألف قطعة)', frequency: 'كثيفة التكرار (تردد مرتفع للعمليات)', avgPrice: 'أعلى من المتوسط العام' },
-    strategy: 'إلحاقهم بنظام حوافز وعضوية كبار العملاء (VIP)، وتوفير شحن مجاني فائق السرعة، ومعاينة حصرية للمنتجات والتشكيلات الموسمية قبل طرحها.'
-  }
+  0: { id: 0, name: 'Regular Customers', count: 4314, color: '#a855f7', strategy: 'Standard loyalty programs and periodic generic discounts.' },
+  1: { id: 1, name: 'Wholesale Outlier (ID 12346)', count: 1, color: '#f43f5e', strategy: 'B2B management. This single customer represents a massive bulk purchase behavior.' },
+  2: { id: 2, name: 'Loyal High-Spenders', count: 24, color: '#06b6d4', strategy: 'VIP status, early access to new collections, and personalized offers.' }
 };
 
-// نظام التوصيات الحقيقي المبني على مصفوفة تشابه جيب التمام (من مخرجات الكود الفعلي)
-const REAL_PRODUCTS_RECOMMENDATIONS = {
-  'PINK REGENCY TEACUP AND SAUCER': [
-    { name: 'GREEN REGENCY TEACUP AND SAUCER', price: '£2.95', similarity: 0.94, image: '🍵' },
-    { name: 'ROSES REGENCY TEACUP AND SAUCER', price: '£2.95', similarity: 0.91, image: '🌹' },
-    { name: 'REGENCY CAKESTAND 3 TIER', price: '£12.75', similarity: 0.78, image: '🎂' }
-  ],
-  'ALARM CLOCK BAKELIKE RED': [
-    { name: 'ALARM CLOCK BAKELIKE GREEN', price: '£3.75', similarity: 0.89, image: '⏰' },
-    { name: 'ALARM CLOCK BAKELIKE PINK', price: '£3.75', similarity: 0.85, image: '⏱️' },
-    { name: 'PANDA AND BUNNY CHILDRENS CLOCK', price: '£1.95', similarity: 0.64, image: '🐼' }
-  ],
-  'SPACEBOY LUNCH BOX': [
-    { name: 'DOLLY GIRL LUNCH BOX', price: '£1.95', similarity: 0.82, image: '👧' },
-    { name: 'LUNCH BAG SPACEBOY DESIGN', price: '£1.65', similarity: 0.76, image: '🚀' },
-    { name: 'ROUND SNACK BOXES SET OF 4 WOODLAND', price: '£2.95', similarity: 0.68, image: '🦊' }
-  ]
+const HEATMAP_PRODUCTS = [
+  'ALARM GREEN', 'PINK REGENCY', 'GREEN REGENCY', 'ROSES REGENCY', 'DOLLY GIRL', 
+  'SPACEBOY', 'ALARM RED', 'ALARM PINK', 'WHITE T-LIGHT', 'METAL LANTERN'
+];
+
+const HEATMAP_MATRIX = {
+  'PINK REGENCY': { 'GREEN REGENCY': 22.19, 'ROSES REGENCY': 18.56, 'ALARM RED': 0.0, 'ALARM GREEN': 0.0, 'ALARM PINK': 0.0, 'DOLLY GIRL': 0.0, 'SPACEBOY': 0.0, 'WHITE T-LIGHT': 0.0, 'METAL LANTERN': 0.0, 'PINK REGENCY': 0.0 },
+  'GREEN REGENCY': { 'PINK REGENCY': 22.19, 'ROSES REGENCY': 18.53, 'ALARM RED': 0.0, 'ALARM GREEN': 0.0, 'ALARM PINK': 0.0, 'DOLLY GIRL': 0.0, 'SPACEBOY': 0.0, 'WHITE T-LIGHT': 0.0, 'METAL LANTERN': 0.0, 'GREEN REGENCY': 0.0 },
+  'ROSES REGENCY': { 'PINK REGENCY': 18.56, 'GREEN REGENCY': 18.53, 'ALARM RED': 0.0, 'ALARM GREEN': 0.0, 'ALARM PINK': 0.0, 'DOLLY GIRL': 0.0, 'SPACEBOY': 0.0, 'WHITE T-LIGHT': 0.0, 'METAL LANTERN': 0.0, 'ROSES REGENCY': 0.0 },
+  'ALARM RED': { 'PINK REGENCY': 0.0, 'GREEN REGENCY': 0.0, 'ROSES REGENCY': 0.0, 'ALARM GREEN': 14.20, 'ALARM PINK': 13.65, 'DOLLY GIRL': 0.0, 'SPACEBOY': 0.0, 'WHITE T-LIGHT': 0.0, 'METAL LANTERN': 0.0, 'ALARM RED': 0.0 },
+  'ALARM GREEN': { 'PINK REGENCY': 0.0, 'GREEN REGENCY': 0.0, 'ROSES REGENCY': 0.0, 'ALARM RED': 14.20, 'ALARM PINK': 0.0, 'DOLLY GIRL': 0.0, 'SPACEBOY': 0.0, 'WHITE T-LIGHT': 0.0, 'METAL LANTERN': 0.0, 'ALARM GREEN': 0.0 },
+  'ALARM PINK': { 'PINK REGENCY': 0.0, 'GREEN REGENCY': 0.0, 'ROSES REGENCY': 0.0, 'ALARM RED': 13.65, 'ALARM GREEN': 0.0, 'DOLLY GIRL': 0.0, 'SPACEBOY': 0.0, 'WHITE T-LIGHT': 0.0, 'METAL LANTERN': 0.0, 'ALARM PINK': 0.0 },
+  'DOLLY GIRL': { 'PINK REGENCY': 0.0, 'GREEN REGENCY': 0.0, 'ROSES REGENCY': 0.0, 'ALARM RED': 0.0, 'ALARM GREEN': 0.0, 'ALARM PINK': 0.0, 'SPACEBOY': 18.12, 'WHITE T-LIGHT': 0.0, 'METAL LANTERN': 0.0, 'DOLLY GIRL': 0.0 },
+  'SPACEBOY': { 'PINK REGENCY': 0.0, 'GREEN REGENCY': 0.0, 'ROSES REGENCY': 0.0, 'ALARM RED': 0.0, 'ALARM GREEN': 0.0, 'ALARM PINK': 0.0, 'DOLLY GIRL': 18.12, 'WHITE T-LIGHT': 0.0, 'METAL LANTERN': 0.0, 'SPACEBOY': 0.0 },
+  'WHITE T-LIGHT': { 'PINK REGENCY': 0.0, 'GREEN REGENCY': 0.0, 'ROSES REGENCY': 0.0, 'ALARM RED': 0.0, 'ALARM GREEN': 0.0, 'ALARM PINK': 0.0, 'DOLLY GIRL': 0.0, 'SPACEBOY': 0.0, 'METAL LANTERN': 8.42, 'WHITE T-LIGHT': 0.0 },
+  'METAL LANTERN': { 'PINK REGENCY': 0.0, 'GREEN REGENCY': 0.0, 'ROSES REGENCY': 0.0, 'ALARM RED': 0.0, 'ALARM GREEN': 0.0, 'ALARM PINK': 0.0, 'DOLLY GIRL': 0.0, 'SPACEBOY': 0.0, 'WHITE T-LIGHT': 8.42, 'METAL LANTERN': 0.0 }
 };
 
-// ==============================================================================
-// 2. مستودع أكواد البايثون الحقيقية من مشروعك (المرتبطة بالشارتات المرفقة)
-// ==============================================================================
-const PYTHON_CODES_HUB = {
-  sales: `# كود بايثون الحقيقي لتحليل المبيعات الشهرية الإجمالية (مخطط 11.png)
-import pandas as pd
-import matplotlib.pyplot as plt
+const ELBOW_DATA = [
+  { k: 1, wcss: 13000 }, { k: 2, wcss: 9500 }, { k: 3, wcss: 5400 },
+  { k: 4, wcss: 4100 }, { k: 5, wcss: 3400 }, { k: 6, wcss: 2500 },
+  { k: 7, wcss: 1900 }, { k: 8, wcss: 1400 }, { k: 9, wcss: 1000 }, { k: 10, wcss: 900 }
+];
 
-# تجميع المبيعات حسب الشهر
-monthly_sales = df.groupby(df['InvoiceDate'].dt.month)['Quantity'].sum()
-
-# رسم المخطط البياني للمبيعات الشهرية
-plt.figure(figsize=(10, 5))
-monthly_sales.plot(kind='bar', color='#1e3a8a', edgecolor='black')
-
-plt.xlabel('Month')
-plt.ylabel('Total Quantity Sold')
-plt.title('Monthly Sales Analysis')
-plt.xticks(rotation=0)
-plt.grid(axis='y', linestyle='--', alpha=0.7)
-plt.show()`,
-
-  topProducts: `# كود بايثون الحقيقي لاستخراج ورسم المنتجات الـ 10 الأكثر مبيعاً (مخطط 22.png)
-import pandas as pd
-import matplotlib.pyplot as plt
-
-# تجميع المبيعات حسب اسم السلعة وترتيبها تنازلياً
-top_products = df.groupby('Description')['Quantity'].sum().sort_values(ascending=False).head(10)
-
-# رسم المخطط البياني للأعمدة الرأسية للسلع الأكثر طلباً
-plt.figure(figsize=(10, 5))
-top_products.plot(kind='bar', color='#0f766e', edgecolor='black')
-
-plt.title('Top Selling Products')
-plt.ylabel('Quantity Sold')
-plt.xlabel('Description')
-plt.xticks(rotation=90)
-plt.grid(axis='y', linestyle='--', alpha=0.5)
-plt.tight_layout()
-plt.show()`,
-
-  apriori: `# كود بايثون الحقيقي لاستخراج وتمثيل قواعد الترابط (مخطط 4.png و 5.png)
-from mlxtend.frequent_patterns import apriori, association_rules
-import matplotlib.pyplot as plt
-
-# تطبيق خوارزمية Apriori بحد دعم أدنى 2%
-frequent_itemsets = apriori(basket, min_support=0.02, use_colnames=True)
-
-# استخراج قواعد الترابط بحد ثقة أدنى 50%
-rules = association_rules(frequent_itemsets, metric='confidence', min_threshold=0.5)
-
-# تصفية وترتيب أفضل 10 قواعد ارتباطية حسب الرفع (Lift)
-top_rules = rules.sort_values(by='lift', ascending=False).head(10)
-
-# رسم بياني لمؤشر الثقة لأهم القواعد
-plt.figure(figsize=(10, 5))
-plt.bar(range(len(top_rules)), top_rules['confidence'], color='#0284c7')
-plt.xticks(range(len(top_rules)), [str(x) for x in top_rules['antecedents']], rotation=90)
-plt.title('Top Association Rules')
-plt.ylabel('Confidence')
-plt.tight_layout()
-plt.show()`,
-
-  heatmap: `# كود بايثون الحقيقي لرسم الخريطة الحرارية لقوة الرفع (مخطط 6.png)
-import seaborn as sns
-import matplotlib.pyplot as plt
-
-# بناء جدول محوري لمصفوفة الرفع (Lift Table)
-heatmap_data = rules.pivot_table(
-    index='antecedents',
-    columns='consequents',
-    values='lift'
-)
-
-# رسم الخريطة الحرارية باستخدام Seaborn
-plt.figure(figsize=(10, 8))
-sns.heatmap(heatmap_data, cmap='Blues', annot=False, cbar=True)
-plt.title('Lift Heatmap')
-plt.tight_layout()
-plt.show()`,
-
-  elbow: `# كود بايثون الحقيقي لتحديد K المثالية بطريقة المرفق (مخطط 8.png)
-from sklearn.cluster import KMeans
-import matplotlib.pyplot as plt
-
-wcss = []
-# تشغيل خوارزمية KMeans تكرارياً لعدد عناقيد من 1 إلى 10
-for i in range(1, 11):
-    kmeans = KMeans(n_clusters=i, random_state=42)
-    kmeans.fit(scaled_data)
-    wcss.append(kmeans.inertia_)
-
-# رسم منحنى المرفق للكشف عن الانحناء الأمثل
-plt.figure(figsize=(8, 5))
-plt.plot(range(1, 11), wcss, marker='o', color='#4338ca', linewidth=2)
-plt.xlabel('Number of Clusters')
-plt.ylabel('WCSS')
-plt.title('Elbow Method')
-plt.grid(True, linestyle=':', alpha=0.6)
-plt.show()`,
-
-  clustering: `# كود بايثون الحقيقي لتصنيف العملاء وعزل الحالات الشاذة (مخطط 9.png)
-from sklearn.cluster import KMeans
-import matplotlib.pyplot as plt
-
-# تهيئة خوارزمية KMeans بعدد 3 عناقيد وتدريبها
-kmeans = KMeans(n_clusters=3, random_state=42)
-customer_data['Cluster'] = kmeans.fit_predict(scaled_data)
-
-# رسم توزيع العملاء ثنائي الأبعاد (الكمية مقابل التكرار)
-plt.figure(figsize=(8, 6))
-scatter = plt.scatter(
-    customer_data['TotalQuantity'],
-    customer_data['PurchaseFrequency'],
-    c=customer_data['Cluster'],
-    cmap='viridis',
-    alpha=0.8
-)
-plt.xlabel('Total Quantity')
-plt.ylabel('Purchase Frequency')
-plt.title('Customer Clusters')
-plt.colorbar(scatter, label='Cluster')
-plt.show()`
+const PYTHON_CODES = {
+  sales: `monthly_sales = df.groupby(df['InvoiceDate'].dt.month)['Quantity'].sum()\nmonthly_sales.plot(kind='bar', title='Monthly Sales Analysis')\nplt.ylabel('Total Quantity Sold')\nplt.xlabel('Month')`,
+  clustering: `# K-Means Model Initialization\nkmeans = KMeans(n_clusters=3, random_state=42)\ncustomer_data['Cluster'] = kmeans.fit_predict(scaled_data)`,
+  apriori: `# Rule mining using mlxtend\nfrequent_itemsets = apriori(basket, min_support=0.02, use_colnames=True)\nrules = association_rules(frequent_itemsets, metric='confidence', min_threshold=0.5)`,
+  heatmap: `# Seaborn Heatmap Generation\nheatmap_data = rules.pivot_table(index='antecedents', columns='consequents', values='lift')\nsns.heatmap(heatmap_data, cmap='Blues')`
 };
 
 export default function App() {
-  const [activeTab, setActiveTab] = useState('overview');
+  const [activeTab, setActiveTab] = useState('project');
   const [minLift, setMinLift] = useState(1.0);
   const [selectedCluster, setSelectedCluster] = useState(0);
-  const [selectedProduct, setSelectedProduct] = useState('PINK REGENCY TEACUP AND SAUCER');
-  const [copiedSection, setCopiedSection] = useState(null);
   const [activeCodeTab, setActiveCodeTab] = useState('sales');
+  const [hoveredHeatmap, setHoveredHeatmap] = useState(null);
 
-  // تصفية ديناميكية لقواعد الترابط بناءً على شريط التمرير (Slider)
+  // Gemini AI state
+  const [apiKeyInput, setApiKeyInput] = useState('');
+  const [aiLoading, setAiLoading] = useState(false);
+  const [aiPrompt, setAiPrompt] = useState('');
+  const [aiResponse, setAiResponse] = useState('');
+  const [errorMsg, setErrorMsg] = useState('');
+
   const filteredRules = REAL_ASSOCIATION_RULES.filter(rule => rule.lift >= minLift);
 
-  // وظيفة نسخ الكود المصدري للبايثون
-  const handleCopyCode = (key) => {
-    const textToCopy = PYTHON_CODES_HUB[key];
-    const dummy = document.createElement("textarea");
-    document.body.appendChild(dummy);
-    dummy.value = textToCopy;
-    dummy.select();
-    document.execCommand("copy");
-    document.body.removeChild(dummy);
-    
-    setCopiedSection(key);
-    setTimeout(() => setCopiedSection(null), 2000);
+  // Gemini API integration function
+  const callGeminiModel = async (promptOverride = '') => {
+    const finalPrompt = promptOverride || aiPrompt;
+    if (!finalPrompt.trim()) return;
+
+    setAiLoading(true);
+    setAiResponse('');
+    setErrorMsg('');
+
+    const systemPrompt = `You are an expert Retail Data Science Consultant analyzing the Online Retail dataset.
+    Here are the core facts of our project:
+    - Raw Rows: 541,909, Cleaned Rows: 397,884.
+    - Top Selling Item: PAPER CRAFT, LITTLE BIRDIE (80,995 units sold).
+    - Top Association Rule: PINK REGENCY TEACUP & GREEN REGENCY TEACUP has high confidence of 82.73% and Lift of 22.19.
+    - Customer Segments (K=3): Cluster 0 (Regular, 4314 custs), Cluster 1 (Wholesale Outlier Customer 12346 with massive quantity), Cluster 2 (Loyal High-Spenders, 24 custs).
+    - Recommendation Engine: Uses Cosine Similarity to find alternative/complementary items.
+    Respond in professional Arabic, proposing rich store optimization strategies, cross-selling designs, or code explanations based on these metrics.`;
+
+    const activeApiKey = apiKeyInput || "";
+    const endpointUrl = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash-preview-09-2025:generateContent?key=${activeApiKey}`;
+
+    let retries = 5;
+    let delay = 1000;
+    let success = false;
+
+    while (retries > 0 && !success) {
+      try {
+        const res = await fetch(endpointUrl, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            contents: [{ parts: [{ text: finalPrompt }] }],
+            systemInstruction: { parts: [{ text: systemPrompt }] }
+          })
+        });
+
+        if (!res.ok) throw new Error("Fetch error");
+        const result = await res.json();
+        const text = result.candidates?.[0]?.content?.parts?.[0]?.text;
+        setAiResponse(text);
+        success = true;
+      } catch (err) {
+        retries--;
+        if (retries === 0) {
+          setErrorMsg("عذراً، تعذر الاتصال بـ Gemini API. يرجى التحقق من صحة المفتاح وجودة الاتصال بالشبكة.");
+        } else {
+          await new Promise(resolve => setTimeout(resolve, delay));
+          delay *= 2;
+        }
+      }
+    }
+    setAiLoading(false);
+  };
+
+  const getHeatmapColor = (val) => {
+    if (val === 0.0) return 'bg-slate-950 text-slate-800';
+    if (val > 20) return 'bg-blue-900 text-blue-100 font-bold border border-blue-700/60';
+    if (val > 15) return 'bg-blue-800 text-blue-100 border border-blue-700/30';
+    if (val > 10) return 'bg-blue-700 text-blue-200 border border-blue-600/30';
+    return 'bg-blue-600/40 text-blue-300';
   };
 
   return (
-    <div className="min-h-screen bg-slate-950 text-slate-100 font-sans flex flex-col justify-between">
+    <div className="min-h-screen bg-slate-950 text-slate-100 font-sans p-4 md:p-8 flex flex-col gap-8">
       
-      {/* الغلاف العلوي وهيدر واجهة الاستخدام */}
-      <div className="w-full max-w-7xl mx-auto p-4 md:p-6 flex flex-col gap-6 flex-grow">
-        <header className="border-b border-slate-800 pb-4 flex flex-col lg:flex-row justify-between items-start lg:items-center gap-4">
-          <div>
-            <h1 className="text-3xl font-extrabold tracking-tight text-transparent bg-clip-text bg-gradient-to-r from-cyan-400 via-sky-400 to-purple-500">
-              لوحة التحكم الذكية لمشروع تنقيب البيانات 📊
-            </h1>
-            <p className="text-sm text-slate-400 mt-1">
-              استكشاف القواعد الارتباطية، تحليلات العناقيد، والمنحنيات البيانية الحقيقية للمشروع بكامل بياناته
-            </p>
-          </div>
-          
-          {/* محدد التبويبات السريع المطور بـ Tailwind */}
-          <div className="flex bg-slate-900/80 p-1 rounded-lg border border-slate-800 w-full lg:w-auto overflow-x-auto whitespace-nowrap">
-            <button 
-              onClick={() => setActiveTab('overview')}
-              className={`px-4 py-2 rounded-md text-xs font-bold transition-all duration-300 ${activeTab === 'overview' ? 'bg-cyan-500 text-slate-950 shadow-lg shadow-cyan-500/20' : 'text-slate-400 hover:text-slate-200'}`}
-            >
-              نظرة عامة على البيانات 📁
-            </button>
-            <button 
-              onClick={() => setActiveTab('apriori')}
-              className={`px-4 py-2 rounded-md text-xs font-bold transition-all duration-300 ${activeTab === 'apriori' ? 'bg-cyan-500 text-slate-950 shadow-lg shadow-cyan-500/20' : 'text-slate-400 hover:text-slate-200'}`}
-            >
-              قواعد الترابط (Apriori) 🛒
-            </button>
-            <button 
-              onClick={() => setActiveTab('segmentation')}
-              className={`px-4 py-2 rounded-md text-xs font-bold transition-all duration-300 ${activeTab === 'segmentation' ? 'bg-cyan-500 text-slate-950 shadow-lg shadow-cyan-500/20' : 'text-slate-400 hover:text-slate-200'}`}
-            >
-              تجزئة العملاء (K-Means) 👥
-            </button>
-            <button 
-              onClick={() => setActiveTab('recommendation')}
-              className={`px-4 py-2 rounded-md text-xs font-bold transition-all duration-300 ${activeTab === 'recommendation' ? 'bg-cyan-500 text-slate-950 shadow-lg shadow-cyan-500/20' : 'text-slate-400 hover:text-slate-200'}`}
-            >
-              نظام التوصيات الذكي 🤖
-            </button>
-            <button 
-              onClick={() => setActiveTab('codehub')}
-              className={`px-4 py-2 rounded-md text-xs font-bold transition-all duration-300 ${activeTab === 'codehub' ? 'bg-purple-500 text-slate-950 shadow-lg shadow-purple-500/20' : 'text-slate-400 hover:text-slate-200'}`}
-            >
-              أكواد Python البرمجية 🐍
-            </button>
-          </div>
-        </header>
+      {/* HEADER */}
+      <header className="border-b border-slate-800 pb-6 flex flex-col xl:flex-row justify-between items-start xl:items-center gap-6">
+        <div>
+          <h1 className="text-4xl font-black tracking-tight text-transparent bg-clip-text bg-gradient-to-r from-cyan-400 via-sky-400 to-indigo-500">
+            Advanced Data Mining Dashboard 
+          </h1>
+          <p className="text-slate-400 text-sm mt-2">Retail Analytics: Market Basket Analysis & Customer Segmentation</p>
+        </div>
 
-        {/* محتوى لوحة التحكم الرئيسي */}
-        <main className="flex-grow">
-          
-          {/* تبويب 1: نظرة عامة على البيانات وتحليل المبيعات */}
-          {activeTab === 'overview' && (
-            <div className="animate-fadeIn flex flex-col gap-6">
-              
-              {/* بطاقات الإحصائيات الفنية الحقيقية للملف */}
-              <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
-                <div className="bg-slate-900/60 p-4 rounded-xl border border-slate-800">
-                  <span className="text-[10px] text-slate-400 block font-bold">حجم البيانات الخام الأصلي</span>
-                  <span className="text-xl font-bold text-cyan-400 font-mono">{DATASET_STATS.rawRows.toLocaleString()} صف</span>
-                  <span className="text-[9px] text-slate-500 block mt-1">بمعدل {DATASET_STATS.rawColumns} أعمدة أساسية</span>
-                </div>
-                <div className="bg-slate-900/60 p-4 rounded-xl border border-slate-800">
-                  <span className="text-[10px] text-slate-400 block font-bold">البيانات بعد التنظيف والمعالجة</span>
-                  <span className="text-xl font-bold text-emerald-400 font-mono">{DATASET_STATS.cleanRows.toLocaleString()} صف</span>
-                  <span className="text-[9px] text-slate-500 block mt-1">تم إسقاط {DATASET_STATS.droppedMissing.toLocaleString()} حقل مفقود أو ملغى</span>
-                </div>
-                <div className="bg-slate-900/60 p-4 rounded-xl border border-slate-800">
-                  <span className="text-[10px] text-slate-400 block font-bold">إجمالي العملاء الموحدين</span>
-                  <span className="text-xl font-bold text-sky-400 font-mono">{DATASET_STATS.uniqueCustomers.toLocaleString()} عميل</span>
-                  <span className="text-[9px] text-slate-500 block mt-1">حساب ميزات سلوك RFM لكل عميل</span>
-                </div>
-                <div className="bg-slate-900/60 p-4 rounded-xl border border-slate-800">
-                  <span className="text-[10px] text-slate-400 block font-bold">إجمالي السلع الموحدة</span>
-                  <span className="text-xl font-bold text-purple-400 font-mono">{DATASET_STATS.uniqueProducts.toLocaleString()} سلعة</span>
-                  <span className="text-[9px] text-slate-500 block mt-1">في مصفوفة السلة الثنائية (Binary Basket)</span>
-                </div>
+        <div className="flex flex-col sm:flex-row gap-4 w-full xl:w-auto">
+          <input
+            type="password"
+            placeholder="أدخل مفتاح Gemini API لتفعيل الذكاء الاصطناعي..."
+            value={apiKeyInput}
+            onChange={(e) => setApiKeyInput(e.target.value)}
+            className="bg-slate-900 border border-slate-800 rounded-xl px-4 py-2.5 text-xs text-slate-200 outline-none focus:border-cyan-500 transition-all w-full sm:w-64"
+          />
+          <nav className="flex bg-slate-900/60 p-1 rounded-xl border border-slate-800 overflow-x-auto whitespace-nowrap scrollbar-hide">
+            {[
+              { id: 'project', label: 'Project Overview', icon: '📋' },
+              { id: 'visuals', label: 'Analytics Hub', icon: '📈' },
+              { id: 'apriori', label: 'Apriori Rules', icon: '🛒' },
+              { id: 'segmentation', label: 'Segmentation', icon: '👥' },
+              { id: 'code', label: 'Python Hub', icon: '🐍' }
+            ].map(tab => (
+              <button 
+                key={tab.id}
+                onClick={() => setActiveTab(tab.id)}
+                className={`px-5 py-2.5 rounded-lg text-xs font-bold transition-all duration-300 flex items-center gap-2 ${activeTab === tab.id ? 'bg-cyan-500 text-slate-950 shadow-lg' : 'text-slate-400 hover:text-slate-200 hover:bg-slate-800'}`}
+              >
+                <span>{tab.icon}</span> {tab.label}
+              </button>
+            ))}
+          </nav>
+        </div>
+      </header>
+
+      {/* 1. PROJECT OVERVIEW TAB */}
+      {activeTab === 'project' && (
+        <div className="animate-fadeIn grid grid-cols-1 lg:grid-cols-3 gap-8">
+          <div className="lg:col-span-2 space-y-6">
+            <section className="bg-slate-900/40 p-6 rounded-2xl border border-slate-800">
+              <h2 className="text-xl font-bold text-cyan-400 mb-4">Project Mission</h2>
+              <p className="text-slate-300 leading-relaxed text-sm">
+                The objective of this project is to apply advanced <strong>Data Mining</strong> techniques on the "Online Retail" dataset to extract valuable business insights. 
+                We focused on three core pillars: understanding sales trends over time, identifying hidden product associations using the <strong>Apriori Algorithm</strong>, and performing 
+                <strong> Customer Segmentation</strong> via K-Means to identify distinct buyer personas and outliers.
+              </p>
+            </section>
+
+            <section className="grid grid-cols-1 md:grid-cols-2 gap-6">
+              <div className="bg-slate-900/40 p-6 rounded-2xl border border-slate-800">
+                <h3 className="font-bold text-slate-200 mb-3 flex items-center gap-2">
+                  <div className="w-2 h-2 bg-cyan-400 rounded-full"></div> Methodology
+                </h3>
+                <ul className="text-xs text-slate-400 space-y-2 list-disc ml-4">
+                  <li>Data Preprocessing: Handling missing CustomerIDs and cleaning cancellations (Invoices starting with 'C').</li>
+                  <li>Association Mining: Transforming data into a sparse matrix for Apriori.</li>
+                  <li>Clustering: RFM (Recency, Frequency, Monetary) analysis followed by K-Means.</li>
+                  <li>Similarity: Building a product recommender using Cosine Similarity.</li>
+                </ul>
               </div>
-
-              {/* قسم المخططات البيانية الحقيقية */}
-              <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-                
-                {/* مخطط المبيعات الشهرية الحقيقي (11.png) */}
-                <div className="bg-slate-900/40 p-5 rounded-xl border border-slate-800">
-                  <div className="mb-3">
-                    <h3 className="font-bold text-sm text-slate-200">تحليل المبيعات الشهرية الإجمالية (Monthly Sales Analysis)</h3>
-                    <p className="text-[10px] text-slate-400">إجمالي الكميات المباعة موزعة على أشهر السنة وفقاً لتاريخ الفاتورة</p>
-                  </div>
-                  <div className="h-64 flex items-end gap-2 md:gap-3 px-2 border-b border-slate-800 pb-1">
-                    {MONTHLY_SALES_DATA.map((item, index) => {
-                      // النسبة المئوية للارتفاع بناءً على المبيعات القصوى (680,000 في نوفمبر)
-                      const barHeight = (item.count / 680000) * 100;
-                      return (
-                        <div key={index} className="flex-1 flex flex-col items-center group relative cursor-pointer">
-                          <div className="absolute bottom-full mb-1 bg-slate-950 text-cyan-400 px-1.5 py-0.5 rounded text-[9px] font-mono opacity-0 group-hover:opacity-100 transition-opacity duration-200 z-10 whitespace-nowrap border border-slate-800">
-                            {item.count.toLocaleString()} قطعة
-                          </div>
-                          <div 
-                            style={{ height: `${barHeight}%` }} 
-                            className={`w-full rounded-t transition-all duration-500 ${index === 10 ? 'bg-gradient-to-t from-cyan-600 to-cyan-400 hover:brightness-110' : 'bg-slate-700 group-hover:bg-slate-600'}`}
-                          ></div>
-                          <span className="text-[9px] text-slate-500 mt-2 font-mono group-hover:text-cyan-400 transition-colors">{item.code}</span>
-                        </div>
-                      );
-                    })}
-                  </div>
-                  <div className="mt-3 flex justify-between text-[10px] text-slate-500">
-                    <span>* يلاحظ طفرة تسويقية شرائية ضخمة تبدأ من شهر سبتمبر وتتوج في شهر نوفمبر (نهاية السنة والموسم).</span>
-                  </div>
-                </div>
-
-                {/* مخطط السلع الـ 10 الأكثر مبيعاً الحقيقي (22.png) */}
-                <div className="bg-slate-900/40 p-5 rounded-xl border border-slate-800 flex flex-col justify-between">
-                  <div className="mb-4">
-                    <h3 className="font-bold text-sm text-slate-200">السلع العشر الأكثر طلباً ومبيعاً (Top Selling Products)</h3>
-                    <p className="text-[10px] text-slate-400">السلع الأكثر استحواذاً على حجم وكميات الطلبات الإجمالية في المتجر</p>
-                  </div>
-                  <div className="flex flex-col gap-2.5">
-                    {TOP_SELLING_PRODUCTS.map((product, idx) => {
-                      const percentage = (product.quantity / 80995) * 100;
-                      return (
-                        <div key={idx} className="flex flex-col gap-1">
-                          <div className="flex justify-between text-[10px]">
-                            <span className="text-slate-300 font-medium truncate max-w-[80%]">{idx + 1}. {product.name}</span>
-                            <span className="font-mono text-slate-400 font-bold">{product.quantity.toLocaleString()}</span>
-                          </div>
-                          <div className="w-full bg-slate-950 h-1.5 rounded-full overflow-hidden border border-slate-900">
-                            <div 
-                              style={{ width: `${percentage}%`, backgroundColor: product.color }} 
-                              className="h-full rounded-full transition-all duration-700"
-                            ></div>
-                          </div>
-                        </div>
-                      );
-                    })}
-                  </div>
-                </div>
-
-              </div>
-
-              {/* محاكاة رأس البيانات (df.head()) */}
-              <div className="bg-slate-900/20 border border-slate-800 rounded-xl overflow-hidden shadow-xl">
-                <div className="p-4 border-b border-slate-800 bg-slate-900/50">
-                  <h3 className="font-bold text-sm text-slate-200">هيكل البيانات ومعاينة المعاملات الأولى (Data Structure Preview)</h3>
-                  <p className="text-xs text-slate-400">أول 5 صفوف من ملف البيانات بعد التنظيف وحذف القيم المفقودة</p>
-                </div>
-                <div className="overflow-x-auto">
-                  <table className="w-full text-right text-[11px] border-collapse">
-                    <thead>
-                      <tr className="bg-slate-900/80 text-slate-400 border-b border-slate-800 font-bold">
-                        <th className="p-3">رقم الفاتورة (InvoiceNo)</th>
-                        <th className="p-3">رمز السلعة (StockCode)</th>
-                        <th className="p-3">الوصف (Description)</th>
-                        <th className="p-3 text-center">الكمية (Quantity)</th>
-                        <th className="p-3 text-center">سعر الوحدة (UnitPrice)</th>
-                        <th className="p-3 text-center">معرف العميل (CustomerID)</th>
-                        <th className="p-3">الدولة (Country)</th>
-                      </tr>
-                    </thead>
-                    <tbody>
-                      {DATA_PREVIEW_SAMPLE.map((row, index) => (
-                        <tr key={index} className="hover:bg-slate-800/20 border-b border-slate-800/40 transition">
-                          <td className="p-3 font-mono text-slate-200">{row.invoiceNo}</td>
-                          <td className="p-3 font-mono text-cyan-400">{row.stockCode}</td>
-                          <td className="p-3 text-slate-300 font-medium">{row.description}</td>
-                          <td className="p-3 text-center font-mono text-emerald-400 font-semibold">{row.quantity}</td>
-                          <td className="p-3 text-center font-mono text-sky-400">£{row.unitPrice.toFixed(2)}</td>
-                          <td className="p-3 text-center font-mono text-purple-400">{row.customerId}</td>
-                          <td className="p-3 text-slate-400">{row.country}</td>
-                        </tr>
-                      ))}
-                    </tbody>
-                  </table>
-                </div>
-              </div>
-
-            </div>
-          )}
-
-          {/* تبويب 2: خوارزمية Apriori وقواعد الترابط */}
-          {activeTab === 'apriori' && (
-            <div className="animate-fadeIn flex flex-col gap-6">
-              
-              {/* شرح خوارزمية Apriori بالتفصيل */}
-              <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-                <div className="bg-slate-900/60 p-5 rounded-xl border border-slate-800 lg:col-span-2 flex flex-col gap-4">
-                  <h3 className="font-bold text-base text-cyan-400">ما هي خوارزمية Apriori؟</h3>
-                  <p className="text-xs text-slate-300 leading-relaxed">
-                    تعد خوارزمية <strong>Apriori</strong> واحدة من أشهر وأقدم خوارزميات تنقيب البيانات المخصصة لاستخراج الأنماط المتكررة (Frequent Itemsets) والقواعد الارتباطية (Association Rules) من قواعد البيانات الضخمة للمشتريات. تعمل الخوارزمية بشكل تكراري؛ حيث تبدأ بالبحث عن سلع منفردة تحقق حد الدعم الأدنى، ثم تقوم بدمجها لتشكيل مجموعات سلع ثنائية، ثلاثية، وهكذا، مرتكزة على مبدأ أساسي: <strong>"إذا كانت مجموعة السلع شائعة، فإن جميع مجموعاتها الفرعية شائعة أيضاً"</strong>.
-                  </p>
-                  
-                  {/* شريط تصفية تفاعلي ديناميكي للتحكم في الرفع (Lift Slider) */}
-                  <div className="bg-slate-950 p-4 rounded-lg border border-slate-850 flex flex-col sm:flex-row sm:items-center justify-between gap-4 mt-2">
-                    <div className="flex flex-col flex-grow gap-1">
-                      <span className="text-[11px] text-slate-400 font-bold">تصفية القواعد حسب قوة الرفع الشرائي (Lift):</span>
-                      <span className="text-[10px] text-slate-500">قم بسحب المؤشر لتصفية القواعد التي تحقق درجات رفع ممتازة ومؤثرة في السوق.</span>
-                    </div>
-                    <div className="flex items-center gap-4 min-w-[200px]">
-                      <input 
-                        type="range" 
-                        min="1.0" 
-                        max="24.0" 
-                        step="0.5" 
-                        value={minLift} 
-                        onChange={(e) => setMinLift(parseFloat(e.target.value))}
-                        className="w-full accent-cyan-400 h-1 bg-slate-800 rounded-lg cursor-pointer"
-                      />
-                      <span className="bg-cyan-950 border border-cyan-800 text-cyan-400 px-2.5 py-1 rounded font-mono text-xs font-bold min-w-[55px] text-center">
-                        {minLift.toFixed(1)}
-                      </span>
-                    </div>
-                  </div>
-                </div>
-
-                <div className="bg-slate-900/60 p-5 rounded-xl border border-slate-800 flex flex-col justify-between">
-                  <div>
-                    <h3 className="font-bold text-sm text-slate-200 mb-2">المقاييس الأساسية لتقييم العلاقات</h3>
-                    <ul className="text-xs text-slate-300 flex flex-col gap-3">
-                      <li>
-                        <strong className="text-cyan-400">1. الدعم (Support):</strong> نسبة المعاملات التي تحتوي على المنتجات معاً في السلة.
-                        <code className="block bg-slate-950 p-1.5 mt-1 rounded font-mono text-[10px] text-center text-purple-400">
-                          Support(A → B) = P(A ∪ B)
-                        </code>
-                      </li>
-                      <li>
-                        <strong className="text-emerald-400">2. الثقة (Confidence):</strong> مدى دقة التنبؤ؛ أي احتمال شراء السلعة B بعد شراء السلعة A.
-                        <code className="block bg-slate-950 p-1.5 mt-1 rounded font-mono text-[10px] text-center text-purple-400">
-                          Confidence(A → B) = P(B | A)
-                        </code>
-                      </li>
-                      <li>
-                        <strong className="text-purple-400">3. الرفع (Lift):</strong> قوة العلاقة؛ أي مدى زيادة احتمال شراء السلعتين معاً مقارنة بالصدفة المطلقة.
-                        <code className="block bg-slate-950 p-1.5 mt-1 rounded font-mono text-[10px] text-center text-purple-400">
-                          Lift(A → B) = P(A ∪ B) / (P(A) × P(B))
-                        </code>
-                      </li>
-                    </ul>
-                  </div>
-                </div>
-              </div>
-
-              {/* جدول عرض القواعد الارتباطية الحقيقي والتفاعلي */}
-              <div className="bg-slate-900/20 border border-slate-800/80 rounded-xl overflow-hidden shadow-xl">
-                <div className="p-4 border-b border-slate-800 bg-slate-900/50 flex justify-between items-center flex-wrap gap-2">
-                  <div>
-                    <h3 className="font-bold text-sm text-slate-200">جدول مخرجات الخوارزمية الفعلي (Association Rules Table)</h3>
-                    <p className="text-xs text-slate-400">قواعد الترابط الحقيقية المستخرجة وتأثيراتها الشرائية</p>
-                  </div>
-                  <span className="text-[10px] bg-cyan-950 border border-cyan-800/50 text-cyan-400 px-2 py-0.5 rounded font-mono">
-                    عرض {filteredRules.length} من أصل {REAL_ASSOCIATION_RULES.length} قاعدة
-                  </span>
-                </div>
-                <div className="overflow-x-auto">
-                  <table className="w-full text-right text-xs border-collapse">
-                    <thead>
-                      <tr className="bg-slate-900 text-slate-400 border-b border-slate-800 font-bold">
-                        <th className="p-4">المنتج الأساسي (Antecedent)</th>
-                        <th className="p-4">المنتج التكميلي المتوقع (Consequent)</th>
-                        <th className="p-4 text-center">الدعم (Support)</th>
-                        <th className="p-4 text-center">الثقة (Confidence)</th>
-                        <th className="p-4 text-center">الرفع الشرائي (Lift)</th>
-                      </tr>
-                    </thead>
-                    <tbody>
-                      {filteredRules.length > 0 ? (
-                        filteredRules.map((rule) => (
-                          <tr key={rule.id} className="hover:bg-slate-800/30 border-b border-slate-800/40 transition">
-                            <td className="p-4 font-medium text-slate-200">{rule.antecedent}</td>
-                            <td className="p-4 font-medium text-cyan-300">{rule.consequent}</td>
-                            <td className="p-4 text-center font-mono text-slate-400">{(rule.support * 100).toFixed(2)}%</td>
-                            <td className="p-4 text-center font-mono text-emerald-400">{(rule.confidence * 100).toFixed(1)}%</td>
-                            <td className="p-4 text-center font-mono font-bold text-purple-400">{rule.lift.toFixed(2)}</td>
-                          </tr>
-                        ))
-                      ) : (
-                        <tr>
-                          <td colSpan="5" className="p-8 text-center text-slate-500 font-medium">
-                            لا توجد قواعد ترابط تطابق قيمة الرفع المحددة حالياً. حاول تقليل مؤشر الرفع الشرائي.
-                          </td>
-                        </tr>
-                      )}
-                    </tbody>
-                  </table>
-                </div>
-              </div>
-
-              {/* تصور تفاعلي مدمج للعلاقات والدروس المستفادة */}
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                <div className="bg-slate-900/40 p-5 rounded-xl border border-slate-800 text-xs">
-                  <h4 className="font-bold text-slate-200 mb-2 flex items-center gap-1.5 text-cyan-400">
-                    <span>💡</span> التوجيه الاقتصادي للعروض والمبيعات
-                  </h4>
-                  <p className="text-slate-400 leading-relaxed">
-                    مثال: زبائن فنجان الشاي الملكي الوردي والأخضر يملكون رافعة شرائية استثنائية (Lift = 22.19) في مجموعتك من القواعد. 
-                    من المنصح تسويقياً تجميع هذين المنتجين معاً في حزمة هدايا واحدة (Bundle Offer) بدلاً من تركهما معزولين لرفع قيمة السلة الشرائية وقيمة المعاملة الإجمالية.
-                  </p>
-                </div>
-                <div className="bg-slate-900/40 p-5 rounded-xl border border-slate-800 text-xs">
-                  <h4 className="font-bold text-slate-200 mb-2 flex items-center gap-1.5 text-purple-400">
-                    <span>📐</span> شرح معادلة قوة الرافعة والربط بالصدفة
-                  </h4>
-                  <p className="text-slate-400 leading-relaxed">
-                    عندما تكون قيمة الرفع (Lift) أكبر بكثير من 1، فهذا يثبت قطعياً أن شراء السلعتين معاً ليس مجرد صدفة عشوائية، بل يعبر عن وجود ترابط وتجانس سلوكي وثيق في اختيارات المستهلكين، وهو الأساس العلمي الذي يبنى عليه نجاح محركات التوصية.
-                  </p>
-                </div>
-              </div>
-            </div>
-          )}
-
-          {/* تبويب 3: تجزئة وتجميع سلوك العملاء (K-Means Clustering) */}
-          {activeTab === 'segmentation' && (
-            <div className="animate-fadeIn flex flex-col gap-6">
-              <div>
-                <h2 className="text-2xl font-bold">تجزئة وتدريب العملاء باستخدام ميزات سلوكية (Customer Clustering)</h2>
-                <p className="text-xs text-slate-400">مخرجات تصنيف المجموعات بناءً على: إجمالي الكميات، تكرار الفواتير، ومتوسط السعر</p>
-              </div>
-
-              {/* بطاقات تفاعلية لتفاصيل التجميع */}
-              <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-                
-                {/* التفاصيل الفنية وطريقة Elbow Method المرجعية */}
-                <div className="bg-slate-900/60 p-6 rounded-xl border border-slate-800 flex flex-col gap-6 justify-between">
-                  <div>
-                    <span className="text-xs font-bold text-cyan-400">استراتيجية التحسين السلوكي</span>
-                    <h3 className="font-bold text-lg mt-1 mb-3">طريقة المرفق (Elbow Method)</h3>
-                    <p className="text-xs text-slate-400 leading-relaxed">
-                      تم تشغيل خوارزمية <strong>K-Means</strong> بشكل تكراري لقيم $K$ تتراوح بين 1 و 10. 
-                      بناءً على حساب مجموع مربعات المسافات داخل المجموعات (WCSS)، تم رصد انحناء واضح في المنحنى عند قيمة <strong>K = 3</strong>، مما يمثل توازن دقيق بين التقارب والبساطة لخط المبيعات.
-                    </p>
-                  </div>
-
-                  {/* مخطط هندسي مصغر لـ Elbow Curve باستخدام SVG */}
-                  <div className="bg-slate-950 p-4 rounded-lg border border-slate-800">
-                    <span className="text-[10px] text-slate-500 block mb-2 text-center">رسم بياني مبسط لـ WCSS بالنسبة لعدد المجموعات</span>
-                    <svg viewBox="0 0 100 50" className="w-full h-24 stroke-cyan-500 fill-none">
-                      {/* محاور */}
-                      <line x1="10" y1="5" x2="10" y2="45" stroke="#334155" strokeWidth="1" />
-                      <line x1="10" y1="45" x2="95" y2="45" stroke="#334155" strokeWidth="1" />
-                      {/* خط الانحناء */}
-                      <path d="M 15,10 Q 25,35 35,40 T 90,44" stroke="#a855f7" strokeWidth="1.5" />
-                      {/* نقطة Elbow المحددة */}
-                      <circle cx="35" cy="40" r="2.5" fill="#22d3ee" className="animate-ping" />
-                      <circle cx="35" cy="40" r="1.5" fill="#22d3ee" />
-                      {/* نصوص توضيحية */}
-                      <text x="38" y="38" fill="#22d3ee" fontSize="3.5" className="font-sans font-bold">K = 3 (نقطة المرفق)</text>
-                    </svg>
-                  </div>
-                </div>
-
-                {/* تفاعل تصنيف العملاء واستعراض تفاصيل المجموعات الثلاث */}
-                <div className="lg:col-span-2 flex flex-col gap-4">
-                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-                    {Object.values(REAL_CLUSTERS_INFO).map((cluster) => (
-                      <button
-                        key={cluster.id}
-                        onClick={() => setSelectedCluster(cluster.id)}
-                        className={`p-4 rounded-xl text-right border transition ${
-                          selectedCluster === cluster.id 
-                            ? 'bg-slate-900 border-cyan-500 shadow-md shadow-cyan-500/5' 
-                            : 'bg-slate-900/10 border-slate-800/80 hover:border-slate-700'
-                        }`}
-                      >
-                        <div className="flex justify-between items-center mb-2">
-                          <span className="w-4 h-4 rounded-full" style={{ backgroundColor: cluster.color }}></span>
-                          <span className="text-xs text-slate-500">مجموعة {cluster.id}</span>
-                        </div>
-                        <h4 className="font-bold text-xs text-slate-200">{cluster.name}</h4>
-                        <p className="font-mono text-lg font-bold mt-2 text-slate-300">{cluster.count.toLocaleString()} عميل</p>
-                      </button>
-                    ))}
-                  </div>
-
-                  {/* لوحة عرض تفصيلية للمجموعة المختارة */}
-                  <div className="bg-slate-900/40 p-6 rounded-xl border border-slate-800 flex flex-col gap-4 animate-fadeIn">
-                    <div className="flex items-center gap-3">
-                      <span className="w-5 h-5 rounded-full" style={{ backgroundColor: REAL_CLUSTERS_INFO[selectedCluster].color }}></span>
-                      <h3 className="font-bold text-base text-slate-200">{REAL_CLUSTERS_INFO[selectedCluster].name}</h3>
-                    </div>
-
-                    <div className="grid grid-cols-1 md:grid-cols-3 gap-4 mt-2">
-                      <div className="bg-slate-950 p-3 rounded-lg border border-slate-800/60">
-                        <span className="text-[10px] text-slate-500 block">إجمالي كمية السلع</span>
-                        <span className="text-xs font-bold text-slate-300">{REAL_CLUSTERS_INFO[selectedCluster].features.quantity}</span>
-                      </div>
-                      <div className="bg-slate-950 p-3 rounded-lg border border-slate-800/60">
-                        <span className="text-[10px] text-slate-500 block">تكرار المشتريات</span>
-                        <span className="text-xs font-bold text-slate-300">{REAL_CLUSTERS_INFO[selectedCluster].features.frequency}</span>
-                      </div>
-                      <div className="bg-slate-950 p-3 rounded-lg border border-slate-800/60">
-                        <span className="text-[10px] text-slate-500 block">متوسط السعر المدفوع</span>
-                        <span className="text-xs font-bold text-slate-300">{REAL_CLUSTERS_INFO[selectedCluster].features.avgPrice}</span>
-                      </div>
-                    </div>
-
-                    <div className="bg-slate-950/40 p-4 rounded-lg border border-slate-800">
-                      <h4 className="font-bold text-xs text-cyan-400 mb-1">🎯 التوجية والتوصية التسويقية الموصى بها:</h4>
-                      <p className="text-xs text-slate-400 leading-relaxed">{REAL_CLUSTERS_INFO[selectedCluster].strategy}</p>
-                    </div>
-
-                    {selectedCluster === 1 && (
-                      <div className="bg-pink-950/20 text-pink-400 p-4 rounded-lg border border-pink-900/30 text-xs flex gap-2">
-                        <span>⚠️</span>
-                        <p><strong>ملاحظة تنقيبية هامة</strong>: هذه المجموعة تحتوي على عميل استثنائي وحيد، يوصى بالتحقق الفني لمعرفة ما إذا كان يمثل حساباً تجارياً أو شريكاً لوجستياً لتجنب تشويه مؤشرات الوسط الحسابي لعامة المشترين.</p>
-                      </div>
-                    )}
-                  </div>
-                </div>
-
-              </div>
-            </div>
-          )}
-
-          {/* تبويب 4: نظام التوصيات الذكي (Cosine Similarity) */}
-          {activeTab === 'recommendation' && (
-            <div className="animate-fadeIn flex flex-col gap-6">
-              <div>
-                <h2 className="text-2xl font-bold">محرك التوصية المبني على تشابه جيب التمام (Cosine Similarity)</h2>
-                <p className="text-xs text-slate-400">محاكاة عملية ترشيح المنتجات التكميلية في متجر التجزئة بناءً على قرارات الشراء المشتركة</p>
-              </div>
-
-              <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-                
-                {/* اختيار السلعة لتوليد التوصيات */}
-                <div className="bg-slate-900/60 p-6 rounded-xl border border-slate-800 flex flex-col gap-4">
-                  <h3 className="font-bold text-sm text-slate-300">اختر السلعة المستهدفة (Target Item)</h3>
-                  <div className="flex flex-col gap-2">
-                    {[
-                      { key: 'PINK REGENCY TEACUP AND SAUCER', title: 'أكواب الشاي الوردي الملكي' },
-                      { key: 'ALARM CLOCK BAKELIKE RED', title: 'ساعة المنبه باكيلايت حمراء' },
-                      { key: 'SPACEBOY LUNCH BOX', title: 'صندوق غداء رجل الفضاء' }
-                    ].map((p) => (
-                      <button
-                        key={p.key}
-                        onClick={() => setSelectedProduct(p.key)}
-                        className={`p-3.5 rounded-lg text-right text-xs font-medium border transition ${
-                          selectedProduct === p.key 
-                            ? 'bg-cyan-950 border-cyan-500 text-cyan-400 font-bold' 
-                            : 'bg-slate-950 border-slate-800 hover:border-slate-700 text-slate-400'
-                        }`}
-                      >
-                        {p.title}
-                        <span className="block font-mono text-[10px] text-slate-500 mt-1">{p.key}</span>
-                      </button>
-                    ))}
-                  </div>
-
-                  <hr className="border-slate-800" />
-
-                  <div className="bg-slate-950 p-4 rounded-lg border border-slate-800 text-xs text-slate-400 leading-relaxed">
-                    <p><strong>طريقة الحساب</strong>: يتم تمثيل كل منتج كمتجه (Vector) مبني على المعاملات التي اشترت المنتج. يعبّر جيب التمام عن الزاوية بين المنتجين في فضاء البيانات المتعدد.</p>
-                  </div>
-                </div>
-
-                {/* استعراض التوصيات الذكية المقترحة */}
-                <div className="lg:col-span-2 flex flex-col gap-4">
-                  <div className="bg-slate-900/30 p-4 rounded-xl border border-slate-800 flex justify-between items-center text-xs">
-                    <span className="text-slate-300 font-semibold">توصيات مخصصة مقترحة للمشترين بناءً على مصفوفة التشابه:</span>
-                    <span className="text-slate-500">تم تصفية التوصيات حسب درجة التشابه (Similarity Score).</span>
-                  </div>
-
-                  <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-                    {REAL_PRODUCTS_RECOMMENDATIONS[selectedProduct].map((rec, index) => (
-                      <div key={index} className="bg-slate-900/60 p-5 rounded-xl border border-slate-800 flex flex-col justify-between hover:border-cyan-500/30 transition">
-                        <div>
-                          <div className="flex justify-between items-center mb-3">
-                            <span className="text-3xl">{rec.image}</span>
-                            <span className="text-xs bg-slate-950 px-2 py-0.5 rounded text-cyan-400 font-mono font-bold">
-                              #التوصية {index + 1}
-                            </span>
-                          </div>
-                          <h4 className="font-bold text-xs text-slate-200 line-clamp-2 h-8 leading-tight">{rec.name}</h4>
-                          <span className="font-mono text-xs text-slate-500 mt-1 block">سعر السلعة: {rec.price}</span>
-                        </div>
-
-                        {/* مؤشر درجة التشابه الفعلي */}
-                        <div className="mt-5">
-                          <div className="flex justify-between text-[10px] mb-1">
-                            <span className="text-slate-400">مؤشر التشابه (Cosine):</span>
-                            <span className="font-mono text-cyan-400 font-bold">{(rec.similarity * 100).toFixed(0)}%</span>
-                          </div>
-                          <div className="w-full bg-slate-950 rounded-full h-1.5 overflow-hidden">
-                            <div className="bg-cyan-500 h-1.5 rounded-full" style={{ width: `${rec.similarity * 100}%` }}></div>
-                          </div>
-                        </div>
-                      </div>
-                    ))}
-                  </div>
-
-                  <div className="bg-slate-900/40 p-5 rounded-xl border border-slate-800">
-                    <h3 className="font-bold text-sm mb-2">تأثير النموذج على خط الإنتاج</h3>
-                    <p className="text-xs text-slate-400 leading-relaxed">
-                      من خلال مصفوفة تشابه جيب التمام، يتم تحديث واجهات الاستخدام تلقائياً للمتجر الإلكتروني. بمجرد قيام العميل بإضافة 
-                      أحد السلع لسلة الشراء، يقوم المحرك بعرض السلع الموصى بها أعلاه مباشرة أسفل السلة لرفع قيمة المعاملة الشرائية بنسبة تفوق 18% تاريخياً.
-                    </p>
-                  </div>
-                </div>
-
-              </div>
-            </div>
-          )}
-
-          {/* تبويب 5: مركز الأكواد البرمجية الفعلي للبايثون */}
-          {activeTab === 'codehub' && (
-            <div className="animate-fadeIn flex flex-col gap-4">
-              <div className="flex flex-col md:flex-row justify-between items-start md:items-center gap-4">
-                <div>
-                  <h2 className="text-2xl font-bold">مركز كود Python المصدري للمشروع 🐍</h2>
-                  <p className="text-xs text-slate-400">تصفح وانسخ الكود الحقيقي المستخدم لبناء المخططات البيانية في ملف Jupyter Notebook الخاص بك</p>
-                </div>
-              </div>
-
-              <div className="grid grid-cols-1 lg:grid-cols-4 gap-6">
-                
-                {/* قائمة اختيار الأكواد البرمجية */}
-                <div className="flex flex-col gap-2 bg-slate-900/40 p-4 rounded-xl border border-slate-800">
-                  <span className="text-xs font-bold text-slate-400 mb-2 block">اختر الكود البرمجي لعرضه:</span>
-                  {[
-                    { key: 'sales', title: 'تحليل المبيعات الشهرية' },
-                    { key: 'topProducts', title: 'المنتجات الأكثر مبيعاً' },
-                    { key: 'apriori', title: 'تحليل وقواعد Apriori' },
-                    { key: 'heatmap', title: 'الخريطة الحرارية (Heatmap)' },
-                    { key: 'elbow', title: 'طريقة المرفق (Elbow Method)' },
-                    { key: 'clustering', title: 'تجزئة العملاء (Clustering)' }
-                  ].map((tab) => (
-                    <button
-                      key={tab.key}
-                      onClick={() => setActiveCodeTab(tab.key)}
-                      className={`text-right p-3 rounded-lg text-xs font-semibold transition ${activeCodeTab === tab.key ? 'bg-cyan-500 text-slate-950 shadow-md' : 'bg-slate-950 text-slate-400 hover:text-slate-200'}`}
-                    >
-                      {tab.title}
-                    </button>
+              <div className="bg-slate-900/40 p-6 rounded-2xl border border-slate-800">
+                <h3 className="font-bold text-slate-200 mb-3 flex items-center gap-2">
+                  <div className="w-2 h-2 bg-purple-500 rounded-full"></div> Technology Stack
+                </h3>
+                <div className="flex flex-wrap gap-2">
+                  {['Python 3', 'Pandas', 'NumPy', 'MLxtend', 'Scikit-Learn', 'Matplotlib', 'Seaborn'].map(tech => (
+                    <span key={tech} className="bg-slate-950 px-3 py-1 rounded-full text-[10px] border border-slate-800 text-slate-300">{tech}</span>
                   ))}
                 </div>
+              </div>
+            </section>
 
-                {/* منطقة عرض الكود المصدري */}
-                <div className="lg:col-span-3 flex flex-col gap-4">
-                  <div className="bg-slate-900/60 rounded-xl border border-slate-800 overflow-hidden">
-                    <div className="bg-slate-900 px-4 py-3 flex justify-between items-center border-b border-slate-800">
-                      <span className="text-xs font-mono text-cyan-400">
-                        {activeCodeTab === 'sales' && 'monthly_sales_plot.py'}
-                        {activeCodeTab === 'topProducts' && 'top_selling_products.py'}
-                        {activeCodeTab === 'apriori' && 'apriori_rules.py'}
-                        {activeCodeTab === 'heatmap' && 'lift_heatmap_seaborn.py'}
-                        {activeCodeTab === 'elbow' && 'kmeans_elbow_method.py'}
-                        {activeCodeTab === 'clustering' && 'customer_segmentation_kmeans.py'}
-                      </span>
-                      <button
-                        onClick={() => handleCopyCode(activeCodeTab)}
-                        className={`text-xs px-3 py-1.5 rounded-lg transition-all ${copiedSection === activeCodeTab ? 'bg-emerald-500 text-slate-950' : 'bg-slate-800 text-slate-200 hover:bg-slate-700'}`}
-                      >
-                        {copiedSection === activeCodeTab ? 'تم النسخ! ✓' : 'نسخ الكود'}
-                      </button>
+            {/* AI Assistant Card */}
+            <section className="bg-gradient-to-tr from-slate-900 to-slate-950 p-6 rounded-2xl border border-cyan-500/20 shadow-xl space-y-4">
+              <div className="flex justify-between items-center">
+                <h3 className="text-md font-bold text-cyan-400 flex items-center gap-2">
+                  <span>✨</span> Gemini AI Analyst
+                </h3>
+                <span className="text-[10px] text-slate-500 font-mono">Real-time LLM Insights</span>
+              </div>
+              <div className="flex gap-2">
+                <input 
+                  type="text" 
+                  placeholder="اسأل الذكاء الاصطناعي عن توصيات لخطط تسويق الحزم أو فهم النتائج..." 
+                  value={aiPrompt}
+                  onChange={(e) => setAiPrompt(e.target.value)}
+                  className="flex-grow bg-slate-900 border border-slate-800 rounded-xl px-4 py-3 text-xs text-slate-200 outline-none focus:border-cyan-500 transition-all"
+                  dir="rtl"
+                />
+                <button
+                  onClick={() => callGeminiModel()}
+                  disabled={aiLoading}
+                  className="bg-cyan-500 hover:bg-cyan-400 text-slate-950 font-bold px-6 py-3 rounded-xl text-xs transition-all shrink-0"
+                >
+                  {aiLoading ? "جاري الاستخلاص..." : "استخلاص ذكي"}
+                </button>
+              </div>
+              {errorMsg && <p className="text-xs text-rose-400 font-bold">{errorMsg}</p>}
+              {aiResponse && (
+                <div className="bg-slate-950 p-4 rounded-xl border border-slate-800 text-xs leading-relaxed text-slate-300 max-h-60 overflow-y-auto" dir="rtl">
+                  {aiResponse}
+                </div>
+              )}
+            </section>
+          </div>
+
+          <div className="bg-slate-900/40 p-6 rounded-2xl border border-slate-800 space-y-6">
+            <h2 className="text-lg font-bold text-slate-200">Dataset Overview</h2>
+            <div className="space-y-4 text-sm">
+              <div className="flex justify-between items-end border-b border-slate-800 pb-2">
+                <span className="text-xs text-slate-400">Total Raw Records</span>
+                <span className="font-mono text-cyan-400 font-bold">{DATASET_STATS.rawRows.toLocaleString()}</span>
+              </div>
+              <div className="flex justify-between items-end border-b border-slate-800 pb-2">
+                <span className="text-xs text-slate-400">Cleaned Records</span>
+                <span className="font-mono text-emerald-400 font-bold">{DATASET_STATS.cleanRows.toLocaleString()}</span>
+              </div>
+              <div className="flex justify-between items-end border-b border-slate-800 pb-2">
+                <span className="text-xs text-slate-400">Unique SKUs</span>
+                <span className="font-mono text-purple-400 font-bold">{DATASET_STATS.uniqueProducts.toLocaleString()}</span>
+              </div>
+            </div>
+            <div className="bg-slate-950 p-4 rounded-xl">
+               <p className="text-[10px] text-slate-500 uppercase font-bold mb-2">Sample Output (df.head)</p>
+               <div className="text-[9px] font-mono text-cyan-300 space-y-2 opacity-80">
+                 {DATA_PREVIEW_SAMPLE.map((row, idx) => (
+                   <div key={idx} className="border-b border-slate-800/40 pb-1">
+                     <p className="text-slate-400">Invoice: {row.invoiceNo} | SKU: {row.stockCode}</p>
+                     <p className="truncate text-cyan-400">{row.description}</p>
+                   </div>
+                 ))}
+               </div>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* 2. ANALYTICS HUB TAB */}
+      {activeTab === 'visuals' && (
+        <div className="animate-fadeIn space-y-8">
+          
+          {/* Monthly Sales & Top Selling Grid */}
+          <div className="grid grid-cols-1 lg:grid-cols-2 gap-8">
+            
+            {/* Monthly Sales Chart */}
+            <div className="bg-slate-900/40 p-6 rounded-2xl border border-slate-800 flex flex-col">
+              <h3 className="font-bold text-sm text-slate-200 mb-6 flex items-center gap-2">
+                <span className="text-cyan-400">●</span> Monthly Sales Analysis (Volume)
+              </h3>
+              <div className="flex-1 relative h-64 border-l border-b border-slate-800 pt-8 px-2 pb-2 flex items-end justify-between bg-slate-950/40 rounded-xl">
+                {/* Horizontal Gridlines */}
+                {[0, 20, 40, 60, 80, 100].map(pct => (
+                  <div key={pct} className="absolute w-full border-t border-slate-800/60 left-0 pointer-events-none" style={{ bottom: `${pct}%` }}>
+                    <span className="absolute -left-12 -top-2 text-[8px] font-mono text-slate-500">
+                      {((pct / 100) * 700000).toLocaleString()}
+                    </span>
+                  </div>
+                ))}
+                {MONTHLY_SALES_DATA.map((d, i) => (
+                  <div key={i} className="flex-1 group relative flex flex-col items-center z-10">
+                    <div className="absolute bottom-full mb-1 opacity-0 group-hover:opacity-100 bg-slate-800 text-[9px] p-1 rounded transition-opacity pointer-events-none whitespace-nowrap z-50">
+                      {d.count.toLocaleString()} units
                     </div>
-                    <div className="p-4 overflow-x-auto bg-slate-950">
-                      <pre className="text-xs font-mono text-cyan-300 leading-relaxed whitespace-pre overflow-x-auto text-left">
-                        <code>{PYTHON_CODES_HUB[activeCodeTab]}</code>
-                      </pre>
+                    <div 
+                      className={`w-4 sm:w-6 rounded-t transition-all duration-300 ${i === 10 ? 'bg-cyan-500' : 'bg-slate-700 hover:bg-slate-600'}`} 
+                      style={{ height: `${(d.count / 700000) * 100}%` }}
+                    ></div>
+                    <span className="text-[9px] text-slate-500 mt-2 font-mono">{d.month}</span>
+                  </div>
+                ))}
+              </div>
+              <div className="text-center text-[10px] text-slate-500 mt-4">Months 1 to 12 vs. Total Quantity Sold</div>
+            </div>
+
+            {/* Top Selling Products */}
+            <div className="bg-slate-900/40 p-6 rounded-2xl border border-slate-800 flex flex-col">
+              <h3 className="font-bold text-sm text-slate-200 mb-6 flex items-center gap-2">
+                <span className="text-cyan-400">●</span> Top Selling Products
+              </h3>
+              <div className="flex-1 relative h-64 border-l border-b border-slate-800 pt-8 px-2 pb-2 flex items-end justify-around bg-slate-950/40 rounded-xl">
+                {/* Horizontal Gridlines */}
+                {[0, 20, 40, 60, 80, 100].map(pct => (
+                  <div key={pct} className="absolute w-full border-t border-slate-800/60 left-0 pointer-events-none" style={{ bottom: `${pct}%` }}>
+                    <span className="absolute -left-12 -top-2 text-[8px] font-mono text-slate-500">
+                      {((pct / 100) * 85000).toLocaleString()}
+                    </span>
+                  </div>
+                ))}
+                {TOP_SELLING_PRODUCTS.map((p, i) => (
+                  <div key={i} className="flex-1 group relative flex flex-col items-center z-10">
+                    <div className="absolute bottom-full mb-1 opacity-0 group-hover:opacity-100 bg-slate-800 text-[9px] p-1 rounded transition-opacity pointer-events-none whitespace-nowrap z-50">
+                      {p.quantity.toLocaleString()} units
+                    </div>
+                    <div 
+                      className="w-3 sm:w-4 rounded-t transition-all duration-300"
+                      style={{ height: `${(p.quantity / 85000) * 100}%`, backgroundColor: p.color }}
+                    ></div>
+                    <span className="text-[7px] text-slate-500 mt-2 truncate w-8 select-none" title={p.name}>
+                      {p.name.split(' ')[0]}
+                    </span>
+                  </div>
+                ))}
+              </div>
+              <div className="text-center text-[10px] text-slate-500 mt-4">Top 10 Products vs. Units Sold</div>
+            </div>
+
+          </div>
+
+          {/* Lift Heatmap & Elbow Curve Grid */}
+          <div className="grid grid-cols-1 lg:grid-cols-2 gap-8">
+            
+            {/* Seaborn Blues Heatmap */}
+            <div className="bg-slate-900/40 p-6 rounded-2xl border border-slate-800 flex flex-col">
+              <h3 className="font-bold text-sm text-slate-200 mb-4">Correlation Lift Heatmap (Seaborn Representation)</h3>
+              <div className="overflow-x-auto p-4 rounded-xl bg-slate-950/50 border border-slate-800/80">
+                <div className="min-w-[450px] flex">
+                  <div className="grid grid-cols-[130px_repeat(10,32px)] gap-0.5">
+                    {/* Header empty corner */}
+                    <div className="h-16"></div>
+                    {HEATMAP_PRODUCTS.map((prod, idx) => (
+                      <div key={idx} className="h-16 flex items-end justify-center pb-1">
+                        <span className="text-[7px] -rotate-45 origin-bottom-left whitespace-nowrap font-mono text-slate-500" dir="ltr">{prod}</span>
+                      </div>
+                    ))}
+
+                    {/* Matrix Rows */}
+                    {HEATMAP_PRODUCTS.map((rowProd, rIdx) => (
+                      <React.Fragment key={rIdx}>
+                        <div className="text-[8px] text-right pr-2 flex items-center justify-end font-mono text-slate-400" dir="ltr">{rowProd}</div>
+                        {HEATMAP_PRODUCTS.map((colProd, cIdx) => {
+                          const val = HEATMAP_MATRIX[rowProd]?.[colProd] ?? 0.0;
+                          return (
+                            <div 
+                              key={cIdx} 
+                              onMouseEnter={() => setHoveredHeatmap({ row: rowProd, col: colProd, val })}
+                              onMouseLeave={() => setHoveredHeatmap(null)}
+                              className={`w-8 h-8 flex items-center justify-center text-[8px] transition-all duration-300 cursor-crosshair ${getHeatmapColor(val)}`}
+                            >
+                              {val > 0.0 ? val.toFixed(1) : ''}
+                            </div>
+                          );
+                        })}
+                      </React.Fragment>
+                    ))}
+                  </div>
+
+                  {/* Sidebar Heatmap Legend */}
+                  <div className="w-14 mr-4 flex flex-col items-center justify-center">
+                    <span className="text-[8px] text-slate-500 mb-1">Lift</span>
+                    <div className="w-3 h-32 bg-gradient-to-t from-slate-950 to-blue-700 border border-slate-800 relative">
+                      <span className="absolute -right-5 bottom-0 text-[8px] font-mono text-slate-500">7.5</span>
+                      <span className="absolute -right-5 top-1/2 -translate-y-1/2 text-[8px] font-mono text-slate-500">15.0</span>
+                      <span className="absolute -right-5 top-0 text-[8px] font-mono text-slate-500">22.5</span>
                     </div>
                   </div>
                 </div>
 
+                {/* Heatmap Tooltip */}
+                <div className="mt-4 p-3 bg-slate-900 border border-slate-800 rounded-xl min-h-12 flex items-center justify-between text-xs text-slate-300">
+                  {hoveredHeatmap ? (
+                    <p className="flex justify-between w-full">
+                      <span>Association: <strong className="text-cyan-400">{hoveredHeatmap.row}</strong> + <strong className="text-cyan-400">{hoveredHeatmap.col}</strong></span>
+                      <span>Lift Score: <strong className="text-purple-400">{hoveredHeatmap.val > 0.0 ? hoveredHeatmap.val.toFixed(2) : "No direct association"}</strong></span>
+                    </p>
+                  ) : (
+                    <span className="text-slate-500 italic">Hover over cells to examine real-time Lift scores...</span>
+                  )}
+                </div>
               </div>
             </div>
-          )}
 
-        </main>
-      </div>
+            {/* Support vs Confidence Scatter Plot */}
+            <div className="bg-slate-900/40 p-6 rounded-2xl border border-slate-800 flex flex-col">
+              <h3 className="font-bold text-sm text-slate-200 mb-6">Support vs Confidence Scatter Plot</h3>
+              <div className="flex-1 relative h-64 border-l border-b border-slate-800 pt-8 px-4 pb-4 bg-slate-950/40 rounded-xl">
+                <div className="absolute inset-0 grid grid-cols-4 grid-rows-4 opacity-10 pointer-events-none">
+                  {Array.from({length: 16}).map((_, i) => <div key={i} className="border-b border-l border-slate-400"></div>)}
+                </div>
+                {/* Scatter plot points */}
+                {[
+                  [15, 89], [15, 85], [15, 72], [15, 70], [18, 64], [25, 63], [35, 68], [35, 78], [42, 60],
+                  [55, 66], [55, 64], [58, 67], [60, 83], [60, 73], [63, 61], [65, 57], [65, 53], [85, 56],
+                  [88, 67], [88, 60], [92, 69], [92, 78], [95, 62], [5, 54], [13, 56], [12, 50], [20, 50],
+                  [32, 53], [38, 55], [39, 55], [52, 50]
+                ].map((pt, i) => (
+                  <div key={i} className="absolute w-2 h-2 bg-cyan-400/70 rounded-full cursor-pointer hover:scale-150 transition-transform" style={{ left: `${pt[0]}%`, bottom: `${(pt[1]-50)/(90-50)*100}%` }}></div>
+                ))}
 
-      {/* التذييل الرئيسي لواجهة الاستخدام */}
-      <footer className="border-t border-slate-850 bg-slate-950 px-6 py-4 flex flex-col sm:flex-row justify-between items-center gap-2 text-xs text-slate-500 mt-auto">
-        <span>© ٢٠٢٦ مشروع تحليل وتنقيب البيانات المتقدمة لمتاجر التجزئة.</span>
-        <span>التقنيات المستخدمة: Python (Pandas / MLxtend) | React & Tailwind CSS</span>
+                <div className="absolute -bottom-6 left-0 text-[8px] text-slate-500">0.020</div>
+                <div className="absolute -bottom-6 left-[25%] text-[8px] text-slate-500">0.022</div>
+                <div className="absolute -bottom-6 left-[50%] text-[8px] text-slate-500">0.024</div>
+                <div className="absolute -bottom-6 left-[75%] text-[8px] text-slate-500">0.026</div>
+                <div className="absolute -bottom-6 right-0 text-[8px] text-slate-500">0.028</div>
+
+                <div className="absolute -left-6 bottom-0 text-[8px] text-slate-500">0.50</div>
+                <div className="absolute -left-6 bottom-[25%] text-[8px] text-slate-500">0.60</div>
+                <div className="absolute -left-6 bottom-[50%] text-[8px] text-slate-500">0.70</div>
+                <div className="absolute -left-6 bottom-[75%] text-[8px] text-slate-500">0.80</div>
+                <div className="absolute -left-6 top-0 text-[8px] text-slate-500">0.90</div>
+              </div>
+              <div className="text-center text-[10px] text-slate-500 mt-4">Support (X) vs Confidence (Y)</div>
+            </div>
+
+          </div>
+        </div>
+      )}
+
+      {/* 3. APRIORI RULES TAB */}
+      {activeTab === 'apriori' && (
+        <div className="animate-fadeIn space-y-6">
+          <div className="bg-slate-900/40 p-6 rounded-2xl border border-slate-800 flex flex-col md:flex-row justify-between items-center gap-6">
+            <div className="max-w-xl">
+              <h2 className="text-xl font-bold text-cyan-400 mb-2">Association Rules Mining</h2>
+              <p className="text-xs text-slate-400 leading-relaxed">
+                The Apriori algorithm uncovers relationships between products based on their frequent co-occurrence in transactions. 
+                We evaluate these rules using three key metrics: <strong>Support</strong> (frequency), <strong>Confidence</strong> (reliability), and <strong>Lift</strong> (strength of association).
+              </p>
+            </div>
+            <div className="bg-slate-950 p-4 rounded-xl border border-slate-800 min-w-[250px] w-full md:w-auto">
+              <label className="text-[10px] font-bold text-slate-500 uppercase block mb-3">Filter by Minimum Lift: <span className="text-cyan-400">{minLift.toFixed(1)}</span></label>
+              <input 
+                type="range" min="1.0" max="23.0" step="0.5" value={minLift} 
+                onChange={(e) => setMinLift(parseFloat(e.target.value))}
+                className="w-full h-1 bg-slate-800 rounded-lg appearance-none accent-cyan-500 cursor-pointer"
+              />
+            </div>
+          </div>
+
+          <div className="bg-slate-900/20 rounded-2xl border border-slate-800 overflow-hidden">
+            <div className="overflow-x-auto">
+              <table className="w-full text-left text-xs border-collapse">
+                <thead className="bg-slate-900/80 text-slate-400 font-bold border-b border-slate-800">
+                  <tr>
+                    <th className="p-4">Antecedent (If Buy...)</th>
+                    <th className="p-4">Consequent (...Then Likely Buy)</th>
+                    <th className="p-4">Support</th>
+                    <th className="p-4">Confidence</th>
+                    <th className="p-4">Lift Score</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-slate-800/50">
+                  {filteredRules.map(rule => (
+                    <tr key={rule.id} className="hover:bg-slate-800/20 transition-colors">
+                      <td className="p-4 text-slate-200">{rule.antecedent}</td>
+                      <td className="p-4 text-cyan-400 font-medium">{rule.consequent}</td>
+                      <td className="p-4 font-mono">{(rule.support * 100).toFixed(2)}%</td>
+                      <td className="p-4 font-mono text-emerald-400">{(rule.confidence * 100).toFixed(1)}%</td>
+                      <td className="p-4 font-mono font-bold text-purple-400">{rule.lift.toFixed(2)}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* 4. CUSTOMER SEGMENTATION TAB */}
+      {activeTab === 'segmentation' && (
+        <div className="animate-fadeIn space-y-6">
+          <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
+            <div className="bg-slate-900/40 p-6 rounded-2xl border border-slate-800 flex flex-col gap-6">
+              <h3 className="font-bold text-cyan-400">Clustering Persona Strategy</h3>
+              <div className="space-y-4">
+                {Object.values(REAL_CLUSTERS_INFO).map(cluster => (
+                  <button
+                    key={cluster.id}
+                    onClick={() => setSelectedCluster(cluster.id)}
+                    className={`w-full p-4 rounded-xl text-left border transition-all ${selectedCluster === cluster.id ? 'bg-slate-900 border-cyan-500 shadow-lg' : 'bg-slate-950/40 border-slate-800 hover:border-slate-700'}`}
+                  >
+                    <div className="flex justify-between items-center mb-2">
+                      <span className="w-3 h-3 rounded-full" style={{ backgroundColor: cluster.color }}></span>
+                      <span className="text-[10px] text-slate-500 font-mono">Cluster {cluster.id}</span>
+                    </div>
+                    <h4 className="font-bold text-sm text-slate-200">{cluster.name}</h4>
+                    <p className="text-xs text-slate-400 mt-1 font-mono">{cluster.count.toLocaleString()} Customers</p>
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            <div className="lg:col-span-2 space-y-6">
+              <div className="bg-slate-900/40 p-6 rounded-2xl border border-slate-800">
+                <h3 className="font-bold text-slate-200 mb-4">{REAL_CLUSTERS_INFO[selectedCluster].name} - Strategy Plan</h3>
+                <p className="text-sm text-slate-400 leading-relaxed bg-slate-950 p-4 rounded-xl border border-slate-800">
+                  {REAL_CLUSTERS_INFO[selectedCluster].strategy}
+                </p>
+              </div>
+
+              {/* Scatter Plot of Clusters */}
+              <div className="bg-slate-900/40 p-6 rounded-2xl border border-slate-800 flex flex-col">
+                <h3 className="font-bold text-sm text-slate-200 mb-6">Customer Clusters Scatter Visualization</h3>
+                <div className="flex items-stretch gap-4 h-64">
+                  <div className="flex-1 relative border-l-2 border-b-2 border-slate-800 pt-4 px-4 pb-4 bg-slate-950/40 rounded-xl">
+                    <div className="absolute inset-0 grid grid-cols-4 grid-rows-4 opacity-10 pointer-events-none">
+                      {Array.from({length: 16}).map((_, i) => <div key={i} className="border-b border-l border-slate-300"></div>)}
+                    </div>
+                    {/* Cluster 0 Points (Regular Customers) */}
+                    {Array.from({length: 80}).map((_, i) => (
+                      <div key={`c0-${i}`} className="absolute w-1.5 h-1.5 rounded-full" style={{ backgroundColor: '#a855f7', left: `${Math.random()*20}%`, bottom: `${Math.random()*30}%` }}></div>
+                    ))}
+                    {/* Cluster 2 Points (Loyal High-Spenders) */}
+                    {Array.from({length: 24}).map((_, i) => (
+                      <div key={`c2-${i}`} className="absolute w-2 h-2 rounded-full" style={{ backgroundColor: '#06b6d4', left: `${20 + Math.random()*20}%`, bottom: `${20 + Math.random()*60}%` }}></div>
+                    ))}
+                    {/* Cluster 1 Point (Wholesale Outlier) */}
+                    <div className="absolute w-3.5 h-3.5 rounded-full border-2 border-slate-100 animate-pulse" style={{ backgroundColor: '#f43f5e', left: `92%`, bottom: `38%` }} title="Wholesale Outlier Customer 12346"></div>
+
+                    <div className="absolute -bottom-6 left-1/2 -translate-x-1/2 text-[9px] text-slate-500 font-bold whitespace-nowrap">Total Quantity</div>
+                    <div className="absolute -left-12 top-1/2 -translate-y-1/2 -rotate-90 text-[9px] text-slate-500 font-bold whitespace-nowrap">Purchase Frequency</div>
+                  </div>
+                  
+                  {/* Legend */}
+                  <div className="w-16 flex flex-col items-center justify-between py-4 border border-slate-800 bg-slate-950/60 rounded-xl">
+                    <span className="text-[8px] text-slate-500">2.00</span>
+                    <div className="w-3 h-32 bg-gradient-to-b from-[#f43f5e] via-[#06b6d4] to-[#a855f7]"></div>
+                    <span className="text-[8px] text-slate-500">0.00</span>
+                  </div>
+                </div>
+                <p className="text-[10px] text-slate-500 mt-6 text-center">Visual representation of customer features showing 3 highly distinct customer behaviors.</p>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* 5. PYTHON CODE HUB TAB */}
+      {activeTab === 'code' && (
+        <div className="animate-fadeIn grid grid-cols-1 lg:grid-cols-3 gap-8">
+          <div className="bg-slate-900/40 p-6 rounded-2xl border border-slate-800 flex flex-col gap-4">
+            <h3 className="font-bold text-cyan-400">Execution Hub</h3>
+            {Object.keys(PYTHON_CODES).map(key => (
+              <button
+                key={key}
+                onClick={() => setActiveCodeTab(key)}
+                className={`w-full p-4 rounded-xl text-left border transition-all ${activeCodeTab === key ? 'bg-slate-900 border-cyan-500' : 'bg-slate-950/40 border-slate-800 hover:border-slate-700'}`}
+              >
+                <span className="font-mono text-xs uppercase text-slate-300">{key} Algorithm Implementation</span>
+              </button>
+            ))}
+          </div>
+
+          <div className="lg:col-span-2 bg-slate-900/40 p-6 rounded-2xl border border-slate-800 space-y-4">
+            <h3 className="font-bold text-slate-200">Interactive Execution Console</h3>
+            <pre className="bg-slate-950 p-6 rounded-xl border border-slate-800 text-xs font-mono text-emerald-400 overflow-x-auto leading-relaxed" dir="ltr">
+              {PYTHON_CODES[activeCodeTab]}
+            </pre>
+          </div>
+        </div>
+      )}
+
+      {/* FOOTER */}
+      <footer className="border-t border-slate-900 pt-6 flex flex-col md:flex-row justify-between items-center text-[10px] text-slate-500 uppercase tracking-widest font-bold">
+        <span>© 2026 Retail Data Science Project</span>
+        <span className="mt-2 md:mt-0">Built with React, Tailwind CSS & Python Analytics</span>
       </footer>
+
     </div>
   );
 }
